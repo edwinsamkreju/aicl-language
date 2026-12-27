@@ -42,3 +42,17 @@ def test_aicl_02_ir_uses_its_own_schema_and_if_node():
     schema = json.loads(Path("spec/aicl-ir-0.2.schema.json").read_text(encoding="utf-8"))
     assert schema["properties"]["ir"]["properties"]["schema"]["const"] == "aicl-ir/0.2"
     assert "if" in schema["$defs"]["node"]["properties"]["op"]["enum"]
+
+
+def test_aicl_02_ir_schema_accepts_block_and_let_nodes():
+    source = """aicl 0.2
+f calculate(x:i64)->i64 !pure = { let doubled:i64 = x * 2; doubled + 1 }
+"""
+    document = ir_document(parse_module(source))
+    body = document["ir"]["functions"][0]["body"]
+    assert body["op"] == "block"
+    assert body["children"][0]["op"] == "let"
+    assert body["children"][0]["value"] == {"name": "doubled", "type": "i64"}
+    schema = json.loads(Path("spec/aicl-ir-0.2.schema.json").read_text(encoding="utf-8"))
+    allowed = schema["$defs"]["node"]["properties"]["op"]["enum"]
+    assert {"block", "let"} <= set(allowed)
