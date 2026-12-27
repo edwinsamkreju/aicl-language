@@ -85,14 +85,19 @@ def test_conditional_requires_boolean_condition_and_matching_branch_types():
   check_program(parse_module("aicl 0.2\nf bad(x:bool)->i64 !pure = if x {1} else {\"two\"}\n"))
 
 
+
 def test_conditional_expression_is_rejected_in_aicl_01():
  with pytest.raises(AICLError,match="require AICL 0.2"):
-  parse_module("aicl 0.1\\nf choose(x:i64)->i64 !pure = if x > 0 {x} else {0}\\n")
+  parse_module("""aicl 0.1
+f choose(x:i64)->i64 !pure = if x > 0 {x} else {0}
+""")
 
 
 def test_conditional_expression_is_accepted_in_aicl_02_and_ir_is_versioned():
  from aicl.ir import ir_document
- program=parse_module("aicl 0.2\\nf choose(x:i64)->i64 !pure = if x > 0 {x} else {0}\\n")
+ program=parse_module("""aicl 0.2
+f choose(x:i64)->i64 !pure = if x > 0 {x} else {0}
+""")
  document=ir_document(program)
  assert document["ir"]["schema"]=="aicl-ir/0.2"
  assert document["ir"]["functions"][0]["body"]["op"]=="if"
