@@ -13,7 +13,7 @@ def _node(e:Expr,fn:str,path:str,type_path:str,types:dict[str,str],*,injected_fi
     if e.value is not None: out["value"]=e.value
     if type_path in types: out["type"]=types[type_path]
     if e.children:
-        names=["left","right"] if e.kind in {"binary","pipe"} else ["operand"] if e.kind=="unary" else [f"arg{i}" for i in range(len(e.children))]
+        names=["left","right"] if e.kind in {"binary","pipe"} else ["operand"] if e.kind=="unary" else ["condition","then","else"] if e.kind=="if" else [f"arg{i}" for i in range(len(e.children))]
         children=[]
         for i,child in enumerate(e.children):
             child_type=f"{type_path}/arg{i+1}" if injected_first_argument else f"{type_path}/{names[i]}"
