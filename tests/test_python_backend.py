@@ -86,3 +86,15 @@ f classify(x:i64)->Str !pure = if x == 0 {"zero"} else {if x > 0 {"positive"} el
     ]:
         expected = run_function(program, name, arguments)
         assert compiled.run_function(name, arguments) == expected
+
+    
+def test_cpython_backend_rejects_i64_arithmetic_and_negation_overflow():
+    addition = parse_module("aicl 0.1\nf add_one(x:i64)->i64 !pure = x + 1\n")
+    compiled_addition = compile_program(addition)
+    with pytest.raises(AICLError, match="Signed i64 arithmetic overflow"):
+        compiled_addition.run_function("add_one", [2**63 - 1])
+
+    negation = parse_module("aicl 0.1\nf negate(x:i64)->i64 !pure = -x\n")
+    compiled_negation = compile_program(negation)
+    with pytest.raises(AICLError, match="Signed i64 arithmetic overflow"):
+        compiled_negation.run_function("negate", [-(2**63)])
