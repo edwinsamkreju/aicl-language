@@ -108,7 +108,7 @@ def test_aicl_02_immutable_block_bindings_and_scope():
 f calculate(x:i64)->i64 !pure = { let doubled:i64 = x * 2; let adjusted:i64 = doubled + 1; adjusted }
 """)
     assert run_function(program,"calculate",[9])==19
-    assert "doubled" not in canonical_json(program)
+    assert canonical_json(program).count('"op": "let"') == 2
 
 
 def test_aicl_02_block_binding_type_annotation_is_checked():
