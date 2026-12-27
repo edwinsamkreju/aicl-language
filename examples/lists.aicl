@@ -1,0 +1,6 @@
+aicl 0.2
+f first(xs:List[i64])->i64 !pure = xs[0]
+f at(xs:List[i64],i:i64)->i64 !pure = xs[i]
+f make_pair(x:i64)->List[i64] !pure = [x,x+1]
+f nested()->i64 !pure = [[1,2],[3,4]][1][0]
+f choose(flag:bool)->List[i64] !pure = if flag {[1,2]} else {[3,4]}

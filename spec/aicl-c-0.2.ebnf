@@ -1,0 +1,37 @@
+(* AICL-C 0.2 expression grammar. Module declarations remain line-oriented. *)
+
+module          = version-line, newline, { blank-line | comment-line | declaration-line } ;
+version-line    = "aicl", whitespace, "0.2" ;
+declaration-line = constant | function ;
+constant        = "c", whitespace, identifier, ":", type, "=", expression ;
+function        = "f", whitespace, identifier, "(", [ parameters ], ")", "->", type,
+                  [ whitespace, "!pure" ], "=", expression ;
+parameters      = parameter, { ",", parameter } ;
+parameter       = identifier, ":", type ;
+type            = scalar-type | "List", "[", type, "]" ;
+scalar-type     = "i64" | "f64" | "bool" | "Str" ;
+
+expression      = logical-or ;
+logical-or      = logical-and, { "||", logical-and } ;
+logical-and     = comparison, { "&&", comparison } ;
+comparison      = pipeline, [ ("==" | "!=" | "<" | "<=" | ">" | ">="), pipeline ] ;
+pipeline        = additive, { "|>", additive } ;
+additive        = multiplicative, { ("+" | "-"), multiplicative } ;
+multiplicative  = unary, { ("*" | "/" | "%"), unary } ;
+unary           = [ "-" | "!" ], postfix ;
+postfix         = primary, { call-suffix | index-suffix } ;
+call-suffix     = "(", [ arguments ], ")" ;
+index-suffix    = "[", expression, "]" ;
+primary         = literal | identifier | list-literal | block | conditional | "(", expression, ")" ;
+list-literal    = "[", expression, { ",", expression }, [ "," ], "]" ;
+block           = "{", { let-binding }, expression, "}" ;
+let-binding     = "let", identifier, [ ":", type ], "=", expression, ";" ;
+conditional     = "if", expression, block, "else", block ;
+arguments       = expression, { ",", expression } ;
+literal         = integer | float | string | "true" | "false" ;
+identifier      = letter, { letter | digit | "_" } ;
+
+(* List literals must be non-empty and homogeneous. Empty literals need explicit
+   type syntax, which is not yet supported. Indexes are i64, zero-based, and
+   must satisfy 0 <= index < length. Negative indexes are rejected. *)
+(* Pipeline semantics: value |> fn(a,b) means fn(value,a,b). *)

@@ -71,6 +71,12 @@ def _aicl_i64_neg(value: int) -> int:
     return _aicl_check_i64(-value)
 
 
+def _aicl_index(values: list[Any], index: int) -> Any:
+    if not isinstance(index, int) or isinstance(index, bool) or index < 0 or index >= len(values):
+        raise AICLError("E-RUN-019", f"List index {index!r} is out of bounds")
+    return values[index]
+
+
 _CALL_TARGETS = {
     "min": "min", "max": "max", "abs": "_aicl_abs", "len": "_aicl_len",
     "trim": "_aicl_trim", "not_empty": "_aicl_not_empty",
@@ -94,6 +100,17 @@ def _lower_expr(expression: dict[str, Any], *, locals_map: dict[str, str], const
     children = expression.get("children", [])
     if kind == "literal":
         return ast.Constant(value=value)
+    if kind == "list":
+        if len(children) > _MAX_COLLECTION_ITEMS:
+            raise AICLError("E-PYBACKEND-010", f"list literal exceeds the {_MAX_COLLECTION_ITEMS}-item prototype limit")
+        return ast.List(
+            elts=[_lower_expr(item, locals_map=locals_map, constants=constants, functions=functions) for item in children],
+            ctx=ast.Load(),
+        )
+    if kind == "index":
+        collection = _lower_expr(children[0], locals_map=locals_map, constants=constants, functions=functions)
+        index = _lower_expr(children[1], locals_map=locals_map, constants=constants, functions=functions)
+        return _call("_aicl_index", [collection, index])
     if kind == "name":
         identifier = str(value)
         if identifier in locals_map:
@@ -253,7 +270,7 @@ def compile_program(program: Program) -> CompiledProgram:
         "_aicl_map": _aicl_map, "_aicl_filter": _aicl_filter,
         "_aicl_i64_add": _aicl_i64_add, "_aicl_i64_sub": _aicl_i64_sub,
         "_aicl_i64_mul": _aicl_i64_mul, "_aicl_i64_mod": _aicl_i64_mod,
-        "_aicl_i64_neg": _aicl_i64_neg,
+        "_aicl_i64_neg": _aicl_i64_neg, "_aicl_index": _aicl_index,
     }
     try:
         exec(code, namespace, namespace)

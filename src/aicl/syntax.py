@@ -88,6 +88,14 @@ class ExpressionParser:
         left=self.parse_prefix()
         while True:
             token=self.peek()
+            if token.value=="[":
+                if 8<minimum_precedence: break
+                if self.version != "0.2":
+                    raise AICLError("E-VERSION-004", "List literals and indexing require AICL 0.2; declare `aicl 0.2`")
+                self.take("[")
+                index=self.parse_expression(0)
+                self.take("]")
+                left=Expr("index",None,(left,index)); continue
             if token.value=="(":
                 if 8<minimum_precedence: break
                 if left.kind!="name": raise AICLError("E-PARSE-004","Only named functions can be called in AICL-C 0.1")
@@ -135,6 +143,19 @@ class ExpressionParser:
         if token.kind=="STRING":
             try: return Expr("literal",json.loads(token.value))
             except json.JSONDecodeError as exc: raise AICLError("E-PARSE-005",f"Invalid string literal: {exc.msg}") from exc
+        if token.value=="[":
+            if self.version != "0.2":
+                raise AICLError("E-VERSION-004", "List literals and indexing require AICL 0.2; declare `aicl 0.2`")
+            items=[]
+            if self.peek().value=="]":
+                raise AICLError("E-PARSE-021", "Empty list literals need an explicit type and are not supported yet")
+            while True:
+                items.append(self.parse_expression(0))
+                if self.peek().value!=",": break
+                self.take(",")
+                if self.peek().value=="]": break
+            self.take("]")
+            return Expr("list",None,tuple(items))
         if token.kind=="IDENT":
             if token.value in {"true","false"}: return Expr("literal",token.value=="true")
             if token.value=="if":

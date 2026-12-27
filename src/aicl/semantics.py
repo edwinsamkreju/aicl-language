@@ -61,6 +61,19 @@ class TypeChecker:
                 t="bool"
             elif op in {"&&","||"}: _expect(a,"bool",f"left operand of {op}"); _expect(b,"bool",f"right operand of {op}"); t="bool"
             else: raise AICLError("E-TYPE-016",f"Unsupported operator {op}")
+        elif k=="list":
+            if not e.children:
+                raise AICLError("E-TYPE-031","Empty list literals need an explicit type and are not supported yet")
+            item_type=self.infer(e.children[0],env,path+"/item0")
+            for index,item in enumerate(e.children[1:],1):
+                _expect(self.infer(item,env,path+f"/item{index}"),item_type,"list literal items")
+            t=f"List[{item_type}]"
+        elif k=="index":
+            collection,index=e.children
+            collection_type=self.infer(collection,env,path+"/collection")
+            index_type=self.infer(index,env,path+"/index")
+            _expect(index_type,"i64","list index")
+            t=_list_item(collection_type)
         elif k=="block":
             local=dict(env)
             declared=set()
@@ -186,6 +199,16 @@ class Interpreter:
                 raise
             except (ArithmeticError,TypeError) as exc:
                 raise AICLError("E-RUN-011",f"Operator {e.value} failed: {exc}") from exc
+        if k=="list":
+            if len(e.children)>10000:
+                raise AICLError("E-RUN-018","Collection exceeds the 10,000-item prototype limit")
+            return [self.evaluate(item,env,depth) for item in e.children]
+        if k=="index":
+            values=self.evaluate(e.children[0],env,depth)
+            index=self.evaluate(e.children[1],env,depth)
+            if not isinstance(index,int) or isinstance(index,bool) or index<0 or index>=len(values):
+                raise AICLError("E-RUN-019",f"List index {index!r} is out of bounds")
+            return values[index]
         if k=="block":
             local=dict(env)
             for binding in e.children[:-1]:

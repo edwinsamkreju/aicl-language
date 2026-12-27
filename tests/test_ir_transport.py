@@ -56,3 +56,15 @@ f calculate(x:i64)->i64 !pure = { let doubled:i64 = x * 2; doubled + 1 }
     schema = json.loads(Path("spec/aicl-ir-0.2.schema.json").read_text(encoding="utf-8"))
     allowed = schema["$defs"]["node"]["properties"]["op"]["enum"]
     assert {"block", "let"} <= set(allowed)
+
+
+
+def test_aicl_02_ir_schema_includes_list_and_index_nodes():
+    source="aicl 0.2\nf item(xs:List[i64],i:i64)->i64 !pure = xs[i]\nf values()->List[i64] !pure = [1,2,3]\n"
+    document=ir_document(parse_module(source))
+    functions={item["name"]:item for item in document["ir"]["functions"]}
+    assert functions["item"]["body"]["op"]=="index"
+    assert functions["values"]["body"]["op"]=="list"
+    schema=json.loads(Path("spec/aicl-ir-0.2.schema.json").read_text(encoding="utf-8"))
+    allowed=set(schema["$defs"]["node"]["properties"]["op"]["enum"])
+    assert {"list","index"} <= allowed

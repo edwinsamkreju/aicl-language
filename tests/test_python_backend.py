@@ -108,3 +108,17 @@ f choose(x:i64)->i64 !pure = if x > 0 { let positive:i64 = x; positive } else { 
     compiled=compile_program(program)
     for name,args in [("calculate",[0]),("calculate",[9]),("choose",[5]),("choose",[-2])]:
         assert compiled.run_function(name,args)==run_function(program,name,args)
+
+
+
+def test_cpython_backend_matches_reference_for_list_literals_and_indexing():
+    program=parse_module("""aicl 0.2
+f first()->i64 !pure = [10,20,30][0]
+f nested()->i64 !pure = [[1,2],[3,4]][1][0]
+f at(xs:List[i64],i:i64)->i64 !pure = xs[i]
+""")
+    compiled=compile_program(program)
+    for name,args in [("first",[]),("nested",[]),("at",[[4,8,12],2])]:
+        assert compiled.run_function(name,args)==run_function(program,name,args)
+    with pytest.raises(AICLError,match="out of bounds"):
+        compiled.run_function("at",[[4,8],2])

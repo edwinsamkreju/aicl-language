@@ -138,7 +138,7 @@ f abs_value(x:i64)->i64 !pure = if x >= 0 {x} else {-x}
 f classify(x:i64)->Str !pure = if x == 0 {"zero"} else {if x > 0 {"positive"} else {"negative"}}
 ~~~
 
-AICL 0.2 also supports expression blocks with sequential immutable `let` bindings. Each binding is visible to later bindings and the final expression in its block, but does not escape that block. Bindings may include a type annotation, which is checked; inferred local types are also supported. Mutable `var`, reassignment, loops, modules, records, and generics remain unimplemented. See [the block example](examples/blocks.aicl).
+AICL 0.2 also supports expression blocks with sequential immutable `let` bindings, non-empty homogeneous list literals, and zero-based list indexing. List items must have one common type; indexes must be `i64`; negative and out-of-range indexes raise a structured runtime error. Empty list literals are not yet supported because they need an explicit element type. Mutable `var`, reassignment, loops, modules, records, and generics remain unimplemented. See [the block example](examples/blocks.aicl), [the list example](examples/lists.aicl), and the [AICL-C 0.2 grammar](spec/aicl-c-0.2.ebnf).
 
 ## Node-level edits with AICL Patch Text 0.2
 
