@@ -98,3 +98,13 @@ def test_cpython_backend_rejects_i64_arithmetic_and_negation_overflow():
     compiled_negation = compile_program(negation)
     with pytest.raises(AICLError, match="Signed i64 arithmetic overflow"):
         compiled_negation.run_function("negate", [-(2**63)])
+
+
+def test_cpython_backend_matches_reference_for_immutable_blocks():
+    program=parse_module("""aicl 0.2
+f calculate(x:i64)->i64 !pure = { let doubled:i64 = x * 2; let adjusted:i64 = doubled + 1; adjusted }
+f choose(x:i64)->i64 !pure = if x > 0 { let positive:i64 = x; positive } else { 0 }
+""")
+    compiled=compile_program(program)
+    for name,args in [("calculate",[0]),("calculate",[9]),("choose",[5]),("choose",[-2])]:
+        assert compiled.run_function(name,args)==run_function(program,name,args)
