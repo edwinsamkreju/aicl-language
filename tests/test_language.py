@@ -61,3 +61,25 @@ def test_i64_negation_overflow_is_rejected():
  p=parse_module("aicl 0.1\nf negate(x:i64)->i64 !pure = -x\n")
  with pytest.raises(AICLError,match="i64 arithmetic overflow"):
   run_function(p,"negate",[-(2**63)])
+
+
+def test_aicl_02_conditional_expression_and_nested_branches():
+ p=parse_module("aicl 0.2\nf abs_value(x:i64)->i64 !pure = if x >= 0 {x} else {-x}\nf classify(x:i64)->Str !pure = if x == 0 {\"zero\"} else {if x > 0 {\"positive\"} else {\"negative\"}}\n")
+ assert run_function(p,"abs_value",[-7])==7
+ assert run_function(p,"abs_value",[4])==4
+ assert run_function(p,"classify",[0])=="zero"
+ assert run_function(p,"classify",[-2])=="negative"
+
+
+def test_conditional_evaluates_only_selected_branch():
+ p=parse_module("aicl 0.2\nf safe_remainder(x:i64)->i64 !pure = if x == 0 {0} else {10 % x}\n")
+ assert run_function(p,"safe_remainder",[0])==0
+ assert run_function(p,"safe_remainder",[3])==1
+
+
+def test_conditional_requires_boolean_condition_and_matching_branch_types():
+ from aicl.semantics import check_program
+ with pytest.raises(AICLError,match="if condition"):
+  check_program(parse_module("aicl 0.2\nf bad(x:i64)->i64 !pure = if x {1} else {2}\n"))
+ with pytest.raises(AICLError,match="if branches"):
+  check_program(parse_module("aicl 0.2\nf bad(x:bool)->i64 !pure = if x {1} else {\"two\"}\n"))
