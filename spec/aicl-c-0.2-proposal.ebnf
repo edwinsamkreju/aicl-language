@@ -1,0 +1,26 @@
+(* Proposed AICL 0.2 grammar. Normative implementation grammar is pending. *)
+
+module      = "aicl", whitespace, "0.2", newline, { declaration } ;
+declaration = function | constant | type_decl | import_decl ;
+function    = "f", identifier, "(", [ parameters ], ")", "->", type, block ;
+constant    = "c", identifier, ":", type, "=", expression, ";" ;
+parameters  = parameter, { ",", parameter } ;
+parameter   = identifier, ":", type ;
+block       = "{", { statement }, [ expression ], "}" ;
+statement   = binding | assignment | return | branch | loop | expression, ";" ;
+binding     = ("let" | "var"), identifier, [ ":", type ], "=", expression, ";" ;
+assignment  = lvalue, assignment_op, expression, ";" ;
+branch      = "if", expression, block, [ "else", (block | branch) ] ;
+loop        = for_loop | while_loop ;
+for_loop    = "for", identifier, "in", expression, block ;
+while_loop  = "while", expression, block ;
+return      = "return", [ expression ], ";" ;
+expression  = conditional | logical | comparison | arithmetic | call | primary ;
+conditional = "if", expression, block, "else", block ;
+primary     = literal | identifier | list | tuple | call | "(", expression, ")" ;
+list        = "[", [ expression, { ",", expression } ], "]" ;
+tuple       = "(", expression, ",", expression, { ",", expression }, ")" ;
+type        = identifier | identifier, "[", type, { ",", type }, "]" ;
+
+(* This grammar is a design sketch; operator precedence, patterns, generics,
+   async, imports, exceptions, and type constraints require normative rules. *)
