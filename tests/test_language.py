@@ -101,3 +101,30 @@ f choose(x:i64)->i64 !pure = if x > 0 {x} else {0}
  document=ir_document(program)
  assert document["ir"]["schema"]=="aicl-ir/0.2"
  assert document["ir"]["functions"][0]["body"]["op"]=="if"
+
+
+def test_aicl_02_immutable_block_bindings_and_scope():
+    program=parse_module("""aicl 0.2
+f calculate(x:i64)->i64 !pure = { let doubled:i64 = x * 2; let adjusted:i64 = doubled + 1; adjusted }
+""")
+    assert run_function(program,"calculate",[9])==19
+    assert "doubled" not in canonical_json(program)
+
+
+def test_aicl_02_block_binding_type_annotation_is_checked():
+    from aicl.semantics import check_program
+    program=parse_module("""aicl 0.2
+f invalid(x:i64)->i64 !pure = { let label:Str = x; 0 }
+""")
+    with pytest.raises(AICLError,match="binding label"):
+        check_program(program)
+
+
+def test_aicl_02_block_bindings_are_lexically_scoped():
+    from aicl.semantics import check_program
+    program=parse_module("""aicl 0.2
+f invalid(x:i64)->i64 !pure = { let hidden:i64 = x; hidden }
+f outside()->i64 !pure = hidden
+""")
+    with pytest.raises(AICLError,match="Unknown value 'hidden'"):
+        check_program(program)
