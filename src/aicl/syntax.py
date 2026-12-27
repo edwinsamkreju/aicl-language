@@ -55,7 +55,7 @@ class Program:
 _TOKEN_RE = re.compile(
     r"(?P<SPACE>\s+)|(?P<NUMBER>(?:\d+\.\d+|\d+))"
     r'|(?P<STRING>"(?:\\.|[^"\\])*")'
-    r"|(?P<OP>\|>|->|==|!=|<=|>=|&&|\|\||[!()+\-*/%<>,])"
+    r"|(?P<OP>\|>|->|==|!=|<=|>=|&&|\|\||[!()+\-*/%<>,{}])"
     r"|(?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)"
 )
 
@@ -111,6 +111,18 @@ class ExpressionParser:
             except json.JSONDecodeError as exc: raise AICLError("E-PARSE-005",f"Invalid string literal: {exc.msg}") from exc
         if token.kind=="IDENT":
             if token.value in {"true","false"}: return Expr("literal",token.value=="true")
+            if token.value=="if":
+                condition=self.parse_expression(0)
+                self.take("{")
+                consequent=self.parse_expression(0)
+                self.take("}")
+                alternative_keyword=self.take()
+                if alternative_keyword.kind!="IDENT" or alternative_keyword.value!="else":
+                    raise AICLError("E-PARSE-007",f"Expected 'else', found {alternative_keyword.value!r} at offset {alternative_keyword.offset}")
+                self.take("{")
+                alternative=self.parse_expression(0)
+                self.take("}")
+                return Expr("if",None,(condition,consequent,alternative))
             return Expr("name",token.value)
         if token.value in {"-","!"}: return Expr("unary",token.value,(self.parse_expression(7),))
         if token.value=="(":
@@ -155,7 +167,7 @@ def parse_module(source: str) -> Program:
             match=re.fullmatch(r"aicl\s+(\d+\.\d+)",line)
             if not match: raise AICLError("E-PARSE-010","The first non-comment line must declare `aicl 0.1`",line=line_index+1)
             version=match.group(1)
-            if version!="0.1": raise AICLError("E-VERSION-001",f"This prototype supports AICL 0.1, not {version}",line=line_index+1)
+            if version not in {"0.1","0.2"}: raise AICLError("E-VERSION-001",f"This prototype supports AICL 0.1 and the conditional-expression subset of 0.2, not {version}",line=line_index+1)
             continue
         fm=_FUNCTION_RE.fullmatch(line)
         if fm:
