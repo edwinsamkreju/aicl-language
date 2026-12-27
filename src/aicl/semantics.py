@@ -64,13 +64,13 @@ class TypeChecker:
         elif k=="block":
             local=dict(env)
             declared=set()
-            for binding in e.children[:-1]:
+            for binding_index,binding in enumerate(e.children[:-1]):
                 if binding.kind!="let":
                     raise AICLError("E-TYPE-030","Only let bindings may precede the final block expression")
                 name=binding.value["name"]
                 if name in declared:
                     raise AICLError("E-RESOLVE-013",f"Duplicate local binding {name!r}")
-                actual=self.infer(binding.children[0],local,path+f"/{name}/value")
+                actual=self.infer(binding.children[0],local,path+f"/binding{binding_index}/value")
                 annotation=binding.value.get("type")
                 if annotation is not None:
                     _expect(actual,annotation,f"binding {name}")
