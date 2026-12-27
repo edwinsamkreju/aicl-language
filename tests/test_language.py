@@ -135,3 +135,38 @@ def test_block_expression_is_rejected_in_aicl_01():
         parse_module("""aicl 0.1
 f choose(x:i64)->i64 !pure = { let y:i64 = x; y }
 """)
+
+
+
+def test_aicl_02_list_literals_and_indexing():
+    program=parse_module("""aicl 0.2
+f first()->i64 !pure = [10,20,30][0]
+f middle()->i64 !pure = [10,20,30][1]
+f nested()->i64 !pure = [[1,2],[3,4]][1][0]
+f choose(flag:bool)->List[i64] !pure = if flag {[1,2]} else {[3,4]}
+""")
+    assert run_function(program,"first",[])==10
+    assert run_function(program,"middle",[])==20
+    assert run_function(program,"nested",[])==3
+    assert run_function(program,"choose",[True])==[1,2]
+
+
+def test_list_literal_requires_homogeneous_items_and_i64_index():
+    from aicl.semantics import check_program
+    with pytest.raises(AICLError,match="list literal items"):
+        check_program(parse_module('aicl 0.2\nf bad()->List[i64] !pure = [1,"two"]\n'))
+    with pytest.raises(AICLError,match="list index"):
+        check_program(parse_module('aicl 0.2\nf bad(xs:List[i64])->i64 !pure = xs[true]\n'))
+
+
+def test_list_literal_and_indexing_are_version_gated():
+    with pytest.raises(AICLError,match="require AICL 0.2"):
+        parse_module("aicl 0.1\nf first()->i64 !pure = [1,2][0]\n")
+
+
+def test_list_indexing_has_defined_bounds_and_rejects_negative_indices():
+    program=parse_module("aicl 0.2\nf at(xs:List[i64],i:i64)->i64 !pure = xs[i]\n")
+    with pytest.raises(AICLError,match="out of bounds"):
+        run_function(program,"at",[[1,2],2])
+    with pytest.raises(AICLError,match="out of bounds"):
+        run_function(program,"at",[[1,2],-1])
