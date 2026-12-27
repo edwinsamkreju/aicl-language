@@ -41,3 +41,23 @@ def test_patch_rejects_type_invalid_candidate():
  original=source("patchable.aicl")
  patch={"base_hash":module_hash(parse_module(original)),"operations":[{"op":"replace_body","function":"scale","expression":'"not an integer"'}]}
  with pytest.raises(AICLError,match="expected i64"): apply_patch_text(original,patch)
+
+def test_interpreter_rejects_wrong_runtime_argument_types():
+ from aicl.semantics import Interpreter
+ p=parse_module("aicl 0.1\nf identity(x:i64)->i64 !pure = x\n")
+ with pytest.raises(AICLError,match="Argument x must match i64"):
+  Interpreter(p).call("identity",[True])
+
+def test_function_parameters_shadow_module_constants_consistently():
+ p=parse_module("aicl 0.1\nc value:i64 = 3\nf use(value:i64)->i64 !pure = value\n")
+ assert run_function(p,"use",[9])==9
+
+def test_i64_arithmetic_overflow_is_rejected():
+ p=parse_module("aicl 0.1\nf overflow(x:i64)->i64 !pure = x + 1\n")
+ with pytest.raises(AICLError,match="i64 arithmetic overflow"):
+  run_function(p,"overflow",[2**63-1])
+
+def test_i64_negation_overflow_is_rejected():
+ p=parse_module("aicl 0.1\nf negate(x:i64)->i64 !pure = -x\n")
+ with pytest.raises(AICLError,match="i64 arithmetic overflow"):
+  run_function(p,"negate",[-(2**63)])
