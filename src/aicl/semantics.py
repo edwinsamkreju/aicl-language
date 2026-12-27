@@ -30,7 +30,7 @@ class TypeChecker:
         for c in self.program.constants:
             actual=self.infer(c.value,env,f"const:{c.name}:value"); _expect(actual,c.type_name,f"constant {c.name}"); env[c.name]=c.type_name
         for f in self.program.functions:
-            local={p.name:p.type_name for p in f.parameters}; local.update(env)
+            local=dict(env); local.update({p.name:p.type_name for p in f.parameters})
             actual=self.infer(f.body,local,f"fn:{f.name}:body"); _expect(actual,f.return_type,f"function {f.name} return type")
         return dict(self.node_types)
     def infer(self,e,env,path):
@@ -123,8 +123,14 @@ class Interpreter:
         f=self.functions.get(name)
         if f is None: raise AICLError("E-RUN-002",f"Function {name!r} does not exist")
         if len(arguments)!=len(f.parameters): raise AICLError("E-RUN-003",f"{name} expects {len(f.parameters)} arguments, received {len(arguments)}")
+        for p, value in zip(f.parameters, arguments):
+            if not _matches_type(value, p.type_name):
+                raise AICLError("E-RUN-005", f"Argument {p.name} must match {p.type_name}")
         env=dict(self.constants); env.update({p.name:v for p,v in zip(f.parameters,arguments)})
-        return self._call_function(f,env,0)
+        result = self._call_function(f,env,0)
+        if not _matches_type(result, f.return_type):
+            raise AICLError("E-RUN-006", f"Runtime result for {name} did not match declared type {f.return_type}")
+        return result
     def _call_function(self,f,env,depth):
         if depth>=self.budget.max_depth: raise AICLError("E-RUN-004",f"Maximum call depth exceeded ({self.budget.max_depth})")
         self.budget.tick(); return self.evaluate(f.body,env,depth+1)
@@ -137,15 +143,26 @@ class Interpreter:
             if e.value in self.functions or e.value in {"min","max","trim","not_empty","abs","len","unique","map","filter"}: return FunctionReference(e.value)
             raise AICLError("E-RUN-010",f"Unknown value {e.value!r}")
         if k=="unary":
-            v=self.evaluate(e.children[0],env,depth); return -v if e.value=="-" else not v
+            v=self.evaluate(e.children[0],env,depth)
+            result = -v if e.value=="-" else not v
+            if e.value == "-" and isinstance(v, int) and not isinstance(v, bool):
+                self._check_i64(result)
+            return result
         if k=="binary":
             a=self.evaluate(e.children[0],env,depth)
             if e.value=="&&": return bool(a) and bool(self.evaluate(e.children[1],env,depth))
             if e.value=="||": return bool(a) or bool(self.evaluate(e.children[1],env,depth))
             b=self.evaluate(e.children[1],env,depth)
             ops={"+":lambda x,y:x+y,"-":lambda x,y:x-y,"*":lambda x,y:x*y,"/":lambda x,y:x/y,"%":lambda x,y:x%y,"==":lambda x,y:x==y,"!=":lambda x,y:x!=y,"<":lambda x,y:x<y,"<=":lambda x,y:x<=y,">":lambda x,y:x>y,">=":lambda x,y:x>=y}
-            try: return ops[e.value](a,b)
-            except (ArithmeticError,TypeError) as exc: raise AICLError("E-RUN-011",f"Operator {e.value} failed: {exc}") from exc
+            try:
+                result = ops[e.value](a,b)
+                if isinstance(a, int) and not isinstance(a, bool) and isinstance(b, int) and not isinstance(b, bool) and isinstance(result, int) and not isinstance(result, bool):
+                    self._check_i64(result)
+                return result
+            except AICLError:
+                raise
+            except (ArithmeticError,TypeError) as exc:
+                raise AICLError("E-RUN-011",f"Operator {e.value} failed: {exc}") from exc
         if k=="call": return self._invoke(e.value,[self.evaluate(x,env,depth) for x in e.children],depth)
         if k=="pipe":
             left,right=e.children; first=self.evaluate(left,env,depth)
@@ -180,9 +197,20 @@ class Interpreter:
             return out
         f=self.functions.get(name)
         if f is None: raise AICLError("E-RUN-015",f"Unknown function {name!r}")
-        if len(args)!=len(f.parameters): raise AICLError("E-RUN-016",f"{name} expects {len(f.parameters)} arguments, received {len(args)}")
+        if len(args) != len(f.parameters):
+            raise AICLError("E-RUN-016",f"{name} expects {len(f.parameters)} arguments, received {len(args)}")
+        for p, value in zip(f.parameters, args):
+            if not _matches_type(value, p.type_name):
+                raise AICLError("E-RUN-005", f"Argument {p.name} must match {p.type_name}")
         env=dict(self.constants); env.update({p.name:v for p,v in zip(f.parameters,args)})
-        return self._call_function(f,env,depth)
+        result = self._call_function(f,env,depth)
+        if not _matches_type(result, f.return_type):
+            raise AICLError("E-RUN-006", f"Runtime result for {name} did not match declared type {f.return_type}")
+        return result
+    @staticmethod
+    def _check_i64(value):
+        if not -(2**63) <= value < 2**63:
+            raise AICLError("E-RUN-007", "Signed i64 arithmetic overflow")
     @staticmethod
     def _arity(name,args,n):
         if len(args)!=n: raise AICLError("E-RUN-017",f"{name} expects {n} arguments, received {len(args)}")
