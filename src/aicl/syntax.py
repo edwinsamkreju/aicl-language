@@ -55,7 +55,7 @@ class Program:
 _TOKEN_RE = re.compile(
     r"(?P<SPACE>\s+)|(?P<NUMBER>(?:\d+\.\d+|\d+))"
     r'|(?P<STRING>"(?:\\.|[^"\\])*")'
-    r"|(?P<OP>\|>|->|==|!=|<=|>=|&&|\|\||[!()+\-*/%<>,{}])"
+    r"|(?P<OP>\|>|->|==|!=|<=|>=|&&|\|\||[!()+\-*/%<>,{}:;\[\]])"
     r"|(?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)"
 )
 
@@ -103,6 +103,30 @@ class ExpressionParser:
             operator=self.take().value; right=self.parse_expression(precedence+1)
             left=Expr("pipe",None,(left,right)) if operator=="|>" else Expr("binary",operator,(left,right))
         return left
+    def parse_braced_expression(self, *, opened=False):
+        if not opened:
+            self.take("{")
+        bindings=[]
+        while self.peek().kind=="IDENT" and self.peek().value=="let":
+            self.take()
+            name=self.take()
+            if name.kind!="IDENT":
+                raise AICLError("E-PARSE-020",f"Expected a binding name, found {name.value!r}")
+            annotation=None
+            if self.peek().value==":":
+                self.take(":")
+                type_parts=[]
+                while self.peek().value!="=" and self.peek().kind!="EOF":
+                    type_parts.append(self.take().value)
+                annotation=parse_type("".join(type_parts))
+            self.take("=")
+            initializer=self.parse_expression(0)
+            self.take(";")
+            bindings.append(Expr("let",{"name":name.value,"type":annotation},(initializer,)))
+        result=self.parse_expression(0)
+        self.take("}")
+        return Expr("block",None,tuple(bindings+[result])) if bindings else result
+
     def parse_prefix(self):
         token=self.take()
         if token.kind=="NUMBER": return Expr("literal",float(token.value) if "." in token.value else int(token.value))
@@ -115,17 +139,14 @@ class ExpressionParser:
                 if self.version != "0.2":
                     raise AICLError("E-VERSION-002", "Conditional expressions require AICL 0.2; declare `aicl 0.2`")
                 condition=self.parse_expression(0)
-                self.take("{")
-                consequent=self.parse_expression(0)
-                self.take("}")
+                consequent=self.parse_braced_expression()
                 alternative_keyword=self.take()
                 if alternative_keyword.kind!="IDENT" or alternative_keyword.value!="else":
                     raise AICLError("E-PARSE-007",f"Expected 'else', found {alternative_keyword.value!r} at offset {alternative_keyword.offset}")
-                self.take("{")
-                alternative=self.parse_expression(0)
-                self.take("}")
+                alternative=self.parse_braced_expression()
                 return Expr("if",None,(condition,consequent,alternative))
             return Expr("name",token.value)
+        if token.value=="{": return self.parse_braced_expression(opened=True)
         if token.value in {"-","!"}: return Expr("unary",token.value,(self.parse_expression(7),))
         if token.value=="(":
             expression=self.parse_expression(0); self.take(")"); return expression
