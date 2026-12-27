@@ -128,6 +128,26 @@ def _lower_expr(expression: dict[str, Any], *, locals_map: dict[str, str], const
         if value == "||":
             return ast.BoolOp(op=ast.Or(), values=[lhs, rhs])
         raise AICLError("E-PYBACKEND-002", f"Unsupported binary operator {value!r}")
+    if kind == "block":
+        bindings = children[:-1]
+        local_env = dict(locals_map)
+        generated = []
+        for index, binding in enumerate(bindings):
+            metadata = binding.get("value") or {}
+            source_name = metadata.get("name")
+            generated_name = f"_l{index}_{source_name}"
+            generated.append((binding, source_name, generated_name, dict(local_env)))
+            local_env[source_name] = generated_name
+        body = _lower_expr(children[-1], locals_map=local_env, constants=constants, functions=functions)
+        for binding, source_name, generated_name, prior_env in reversed(generated):
+            initializer = _lower_expr(binding["children"][0], locals_map=prior_env, constants=constants, functions=functions)
+            argument = ast.arg(arg=generated_name)
+            function = ast.Lambda(
+                args=ast.arguments(posonlyargs=[], args=[argument], vararg=None, kwonlyargs=[], kw_defaults=[], kwarg=None, defaults=[]),
+                body=body,
+            )
+            body = ast.Call(func=function, args=[initializer], keywords=[])
+        return body
     if kind == "if":
         condition, consequent, alternative = children
         return ast.IfExp(
