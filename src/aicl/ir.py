@@ -27,7 +27,7 @@ def canonical_ir(program:Program)->dict[str,Any]:
         constants.append({"name":c.name,"type":c.type_name,"initializer":_node(c.value,f"const:{c.name}","value",f"const:{c.name}:value",types)})
     for f in sorted(program.functions,key=lambda x:x.name):
         functions.append({"name":f.name,"parameters":[{"name":p.name,"type":p.type_name,"id":f"d:{f.name}:param:{p.name}"} for p in f.parameters],"return_type":f.return_type,"effect":f.effect,"body":_node(f.body,f.name,"body",f"fn:{f.name}:body",types)})
-    return {"schema":"aicl-ir/0.1","module_version":program.version,"constants":constants,"functions":functions}
+    return {"schema":f"aicl-ir/{program.version}","module_version":program.version,"constants":constants,"functions":functions}
 
 def module_hash(program:Program)->str:
     return "sha256:"+hashlib.sha256(_canonical_json(canonical_ir(program)).encode()).hexdigest()
