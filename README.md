@@ -34,7 +34,7 @@ Both commands return **{"result": 10}**. `run` uses the bounded reference interp
 
 ## Canonical IR machine transport
 
-AICL-IR 0.1 has a language-neutral JSON Schema contract at [spec/aicl-ir-0.1.schema.json](spec/aicl-ir-0.1.schema.json). The CLI can emit whitespace-minimized canonical JSON or only the content hash:
+AICL-IR 0.1 and 0.2 have separate language-neutral JSON Schema contracts at [spec/aicl-ir-0.1.schema.json](spec/aicl-ir-0.1.schema.json) and [spec/aicl-ir-0.2.schema.json](spec/aicl-ir-0.2.schema.json). AICL source version 0.2 emits AICL-IR 0.2. The CLI can emit whitespace-minimized canonical JSON or only the content hash:
 
 ~~~bash
 aicl ir examples/clamp.aicl --compact
@@ -127,6 +127,18 @@ f clean(xs:List[Str])->List[Str] !pure = xs |> map(trim) |> filter(not_empty) |>
 ~~~
 
 The current language subset includes scalar and list types, pure functions, expressions, pipelines, a static type checker, typed JSON IR, deterministic module hashing and a bounded reference interpreter. See [the grammar](spec/aicl-c-0.1.ebnf).
+
+## AICL-C 0.2 conditional expressions
+
+AICL 0.2 currently adds expression-level branching while retaining the compact function-declaration form. The condition must be `bool`; both branches must have the same type; only the selected branch is evaluated. The parser, type checker, canonical AICL-IR 0.2, reference interpreter, and CPython AST backend support this construct.
+
+~~~aicl
+aicl 0.2
+f abs_value(x:i64)->i64 !pure = if x >= 0 {x} else {-x}
+f classify(x:i64)->Str !pure = if x == 0 {"zero"} else {if x > 0 {"positive"} else {"negative"}}
+~~~
+
+This is an initial control-flow feature, not the complete block-based AICL 0.2 proposal. Statements, mutable bindings, loops, modules, records, and generics remain unimplemented.
 
 ## Node-level edits with AICL Patch Text 0.2
 

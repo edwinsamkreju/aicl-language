@@ -45,6 +45,32 @@ def _aicl_filter(values: list[Any], callback: Any) -> list[Any]:
     return [value for value in values if callback(value)]
 
 
+def _aicl_check_i64(value: int) -> int:
+    if not -(2**63) <= value < 2**63:
+        raise AICLError("E-RUN-007", "Signed i64 arithmetic overflow")
+    return value
+
+
+def _aicl_i64_add(left: int, right: int) -> int:
+    return _aicl_check_i64(left + right)
+
+
+def _aicl_i64_sub(left: int, right: int) -> int:
+    return _aicl_check_i64(left - right)
+
+
+def _aicl_i64_mul(left: int, right: int) -> int:
+    return _aicl_check_i64(left * right)
+
+
+def _aicl_i64_mod(left: int, right: int) -> int:
+    return _aicl_check_i64(left % right)
+
+
+def _aicl_i64_neg(value: int) -> int:
+    return _aicl_check_i64(-value)
+
+
 _CALL_TARGETS = {
     "min": "min", "max": "max", "abs": "_aicl_abs", "len": "_aicl_len",
     "trim": "_aicl_trim", "not_empty": "_aicl_not_empty",
@@ -81,6 +107,8 @@ def _lower_expr(expression: dict[str, Any], *, locals_map: dict[str, str], const
         raise AICLError("E-PYBACKEND-001", f"Unsupported value reference {identifier!r}")
     if kind == "unary":
         operand = _lower_expr(children[0], locals_map=locals_map, constants=constants, functions=functions)
+        if value == "-" and expression.get("type") == "i64":
+            return _call("_aicl_i64_neg", [operand])
         operator = ast.USub() if value == "-" else ast.Not()
         return ast.UnaryOp(op=operator, operand=operand)
     if kind == "binary":
@@ -89,6 +117,9 @@ def _lower_expr(expression: dict[str, Any], *, locals_map: dict[str, str], const
         binary_ops = {"+": ast.Add, "-": ast.Sub, "*": ast.Mult, "/": ast.Div, "%": ast.Mod}
         compare_ops = {"==": ast.Eq, "!=": ast.NotEq, "<": ast.Lt, "<=": ast.LtE, ">": ast.Gt, ">=": ast.GtE}
         if value in binary_ops:
+            if expression.get("type") == "i64" and value in {"+", "-", "*", "%"}:
+                checked = {"+": "_aicl_i64_add", "-": "_aicl_i64_sub", "*": "_aicl_i64_mul", "%": "_aicl_i64_mod"}
+                return _call(checked[value], [lhs, rhs])
             return ast.BinOp(left=lhs, op=binary_ops[value](), right=rhs)
         if value in compare_ops:
             return ast.Compare(left=lhs, ops=[compare_ops[value]()], comparators=[rhs])
@@ -97,6 +128,13 @@ def _lower_expr(expression: dict[str, Any], *, locals_map: dict[str, str], const
         if value == "||":
             return ast.BoolOp(op=ast.Or(), values=[lhs, rhs])
         raise AICLError("E-PYBACKEND-002", f"Unsupported binary operator {value!r}")
+    if kind == "if":
+        condition, consequent, alternative = children
+        return ast.IfExp(
+            test=_lower_expr(condition, locals_map=locals_map, constants=constants, functions=functions),
+            body=_lower_expr(consequent, locals_map=locals_map, constants=constants, functions=functions),
+            orelse=_lower_expr(alternative, locals_map=locals_map, constants=constants, functions=functions),
+        )
     if kind == "call":
         target = _CALL_TARGETS.get(str(value), f"_f_{value}")
         args = [_lower_expr(arg, locals_map=locals_map, constants=constants, functions=functions) for arg in children]
@@ -193,6 +231,9 @@ def compile_program(program: Program) -> CompiledProgram:
         "_aicl_abs": abs, "_aicl_len": len, "_aicl_trim": _aicl_trim,
         "_aicl_not_empty": _aicl_not_empty, "_aicl_unique": _aicl_unique,
         "_aicl_map": _aicl_map, "_aicl_filter": _aicl_filter,
+        "_aicl_i64_add": _aicl_i64_add, "_aicl_i64_sub": _aicl_i64_sub,
+        "_aicl_i64_mul": _aicl_i64_mul, "_aicl_i64_mod": _aicl_i64_mod,
+        "_aicl_i64_neg": _aicl_i64_neg,
     }
     try:
         exec(code, namespace, namespace)

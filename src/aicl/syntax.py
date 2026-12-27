@@ -55,14 +55,14 @@ class Program:
 _TOKEN_RE = re.compile(
     r"(?P<SPACE>\s+)|(?P<NUMBER>(?:\d+\.\d+|\d+))"
     r'|(?P<STRING>"(?:\\.|[^"\\])*")'
-    r"|(?P<OP>\|>|->|==|!=|<=|>=|&&|\|\||[!()+\-*/%<>,])"
+    r"|(?P<OP>\|>|->|==|!=|<=|>=|&&|\|\||[!()+\-*/%<>,{}])"
     r"|(?P<IDENT>[A-Za-z_][A-Za-z0-9_]*)"
 )
 
 class ExpressionParser:
     PRECEDENCE = {"|>":1,"||":2,"&&":3,"==":4,"!=":4,"<":4,"<=":4,">":4,">=":4,"+":5,"-":5,"*":6,"/":6,"%":6}
-    def __init__(self, source: str) -> None:
-        self.source=source; self.tokens=self._lex(source); self.index=0
+    def __init__(self, source: str, version: str = "0.1") -> None:
+        self.source=source; self.version=version; self.tokens=self._lex(source); self.index=0
     @staticmethod
     def _lex(source: str) -> list[Token]:
         tokens=[]; position=0
@@ -111,13 +111,27 @@ class ExpressionParser:
             except json.JSONDecodeError as exc: raise AICLError("E-PARSE-005",f"Invalid string literal: {exc.msg}") from exc
         if token.kind=="IDENT":
             if token.value in {"true","false"}: return Expr("literal",token.value=="true")
+            if token.value=="if":
+                if self.version != "0.2":
+                    raise AICLError("E-VERSION-002", "Conditional expressions require AICL 0.2; declare `aicl 0.2`")
+                condition=self.parse_expression(0)
+                self.take("{")
+                consequent=self.parse_expression(0)
+                self.take("}")
+                alternative_keyword=self.take()
+                if alternative_keyword.kind!="IDENT" or alternative_keyword.value!="else":
+                    raise AICLError("E-PARSE-007",f"Expected 'else', found {alternative_keyword.value!r} at offset {alternative_keyword.offset}")
+                self.take("{")
+                alternative=self.parse_expression(0)
+                self.take("}")
+                return Expr("if",None,(condition,consequent,alternative))
             return Expr("name",token.value)
         if token.value in {"-","!"}: return Expr("unary",token.value,(self.parse_expression(7),))
         if token.value=="(":
             expression=self.parse_expression(0); self.take(")"); return expression
         raise AICLError("E-PARSE-006",f"Expected an expression, found {token.value!r} at offset {token.offset}")
 
-def parse_expression(source: str) -> Expr: return ExpressionParser(source).parse()
+def parse_expression(source: str, version: str = "0.1") -> Expr: return ExpressionParser(source, version=version).parse()
 
 def split_top_level(source: str, separator: str=",") -> list[str]:
     parts=[]; depth=0; quote=None; escaped=False; start=0
@@ -153,9 +167,9 @@ def parse_module(source: str) -> Program:
         if not line or line.startswith("#"): continue
         if version is None:
             match=re.fullmatch(r"aicl\s+(\d+\.\d+)",line)
-            if not match: raise AICLError("E-PARSE-010","The first non-comment line must declare `aicl 0.1`",line=line_index+1)
+            if not match: raise AICLError("E-PARSE-010","The first non-comment line must declare `aicl 0.1` or `aicl 0.2`",line=line_index+1)
             version=match.group(1)
-            if version!="0.1": raise AICLError("E-VERSION-001",f"This prototype supports AICL 0.1, not {version}",line=line_index+1)
+            if version not in {"0.1","0.2"}: raise AICLError("E-VERSION-001",f"This prototype supports AICL 0.1 and the conditional-expression subset of 0.2, not {version}",line=line_index+1)
             continue
         fm=_FUNCTION_RE.fullmatch(line)
         if fm:
@@ -169,13 +183,13 @@ def parse_module(source: str) -> Program:
                 if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*",pname): raise AICLError("E-PARSE-012",f"Invalid parameter name {pname!r}",line=line_index+1)
                 if any(p.name==pname for p in parameters): raise AICLError("E-RESOLVE-002",f"Duplicate parameter {pname!r}",line=line_index+1)
                 parameters.append(Parameter(pname,parse_type(ptype)))
-            functions.append(Function(name,tuple(parameters),parse_type(raw_return),parse_expression(raw_body),"pure",line_index,original_line))
+            functions.append(Function(name,tuple(parameters),parse_type(raw_return),parse_expression(raw_body, version=version),"pure",line_index,original_line))
             function_names.add(name); continue
         cm=_CONSTANT_RE.fullmatch(line)
         if cm:
             name,raw_type,raw_value=cm.groups()
             if name in constant_names or name in function_names: raise AICLError("E-RESOLVE-001",f"Duplicate declaration {name!r}",line=line_index+1)
-            constants.append(Constant(name,parse_type(raw_type),parse_expression(raw_value),line_index,original_line)); constant_names.add(name); continue
+            constants.append(Constant(name,parse_type(raw_type),parse_expression(raw_value, version=version),line_index,original_line)); constant_names.add(name); continue
         if line.startswith("u "): raise AICLError("E-FEATURE-001","Imports are reserved for a later MVP phase; use built-ins in AICL-C 0.1",line=line_index+1)
         raise AICLError("E-PARSE-013",f"Unrecognised declaration: {line!r}",line=line_index+1)
     if version is None: raise AICLError("E-PARSE-014","Missing AICL version declaration")

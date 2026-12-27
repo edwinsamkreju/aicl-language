@@ -61,6 +61,13 @@ class TypeChecker:
                 t="bool"
             elif op in {"&&","||"}: _expect(a,"bool",f"left operand of {op}"); _expect(b,"bool",f"right operand of {op}"); t="bool"
             else: raise AICLError("E-TYPE-016",f"Unsupported operator {op}")
+        elif k=="if":
+            condition,consequent,alternative=e.children
+            _expect(self.infer(condition,env,path+"/condition"),"bool","if condition")
+            consequent_type=self.infer(consequent,env,path+"/then")
+            alternative_type=self.infer(alternative,env,path+"/else")
+            _expect(alternative_type,consequent_type,"if branches")
+            t=consequent_type
         elif k=="call": t=self._call(str(e.value),e.children,env,path)
         elif k=="pipe":
             left,right=e.children; self.infer(left,env,path+"/left")
@@ -163,6 +170,10 @@ class Interpreter:
                 raise
             except (ArithmeticError,TypeError) as exc:
                 raise AICLError("E-RUN-011",f"Operator {e.value} failed: {exc}") from exc
+        if k=="if":
+            condition,consequent,alternative=e.children
+            selected=consequent if self.evaluate(condition,env,depth) else alternative
+            return self.evaluate(selected,env,depth)
         if k=="call": return self._invoke(e.value,[self.evaluate(x,env,depth) for x in e.children],depth)
         if k=="pipe":
             left,right=e.children; first=self.evaluate(left,env,depth)

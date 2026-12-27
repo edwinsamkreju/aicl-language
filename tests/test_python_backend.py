@@ -70,3 +70,31 @@ def test_cpython_backend_checks_before_lowering():
     bad = parse_module("aicl 0.1\nf bad(x:i64)->Str !pure = x\n")
     with pytest.raises(AICLError):
         compile_program(bad)
+
+
+def test_cpython_backend_matches_conditional_reference_semantics():
+    program = parse_module("""aicl 0.2
+f abs_value(x:i64)->i64 !pure = if x >= 0 {x} else {-x}
+f safe_remainder(x:i64)->i64 !pure = if x == 0 {0} else {10 % x}
+f classify(x:i64)->Str !pure = if x == 0 {"zero"} else {if x > 0 {"positive"} else {"negative"}}
+""")
+    compiled = compile_program(program)
+    for name, arguments in [
+        ("abs_value", [-8]), ("abs_value", [5]),
+        ("safe_remainder", [0]), ("safe_remainder", [4]),
+        ("classify", [0]), ("classify", [-3]), ("classify", [3]),
+    ]:
+        expected = run_function(program, name, arguments)
+        assert compiled.run_function(name, arguments) == expected
+
+    
+def test_cpython_backend_rejects_i64_arithmetic_and_negation_overflow():
+    addition = parse_module("aicl 0.1\nf add_one(x:i64)->i64 !pure = x + 1\n")
+    compiled_addition = compile_program(addition)
+    with pytest.raises(AICLError, match="Signed i64 arithmetic overflow"):
+        compiled_addition.run_function("add_one", [2**63 - 1])
+
+    negation = parse_module("aicl 0.1\nf negate(x:i64)->i64 !pure = -x\n")
+    compiled_negation = compile_program(negation)
+    with pytest.raises(AICLError, match="Signed i64 arithmetic overflow"):
+        compiled_negation.run_function("negate", [-(2**63)])

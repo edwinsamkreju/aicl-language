@@ -30,3 +30,15 @@ def test_ir_contract_schema_is_versioned_and_strict():
     assert schema["properties"]["ir"]["properties"]["schema"]["const"] == "aicl-ir/0.1"
     assert schema["additionalProperties"] is False
     assert schema["properties"]["module_hash"]["pattern"] == "^sha256:[0-9a-f]{64}$"
+
+
+def test_aicl_02_ir_uses_its_own_schema_and_if_node():
+    source = "aicl 0.2\nf choose(x:i64)->i64 !pure = if x > 0 {x} else {0}\n"
+    document = ir_document(parse_module(source))
+    assert document["ir"]["schema"] == "aicl-ir/0.2"
+    assert document["ir"]["module_version"] == "0.2"
+    assert document["ir"]["functions"][0]["body"]["op"] == "if"
+    assert document["ir"]["functions"][0]["body"]["children"][0]["id"] == "n:choose:body/condition"
+    schema = json.loads(Path("spec/aicl-ir-0.2.schema.json").read_text(encoding="utf-8"))
+    assert schema["properties"]["ir"]["properties"]["schema"]["const"] == "aicl-ir/0.2"
+    assert "if" in schema["$defs"]["node"]["properties"]["op"]["enum"]
