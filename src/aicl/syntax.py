@@ -165,7 +165,7 @@ def parse_module(source: str) -> Program:
         if not line or line.startswith("#"): continue
         if version is None:
             match=re.fullmatch(r"aicl\s+(\d+\.\d+)",line)
-            if not match: raise AICLError("E-PARSE-010","The first non-comment line must declare `aicl 0.1`",line=line_index+1)
+            if not match: raise AICLError("E-PARSE-010","The first non-comment line must declare `aicl 0.1` or `aicl 0.2`",line=line_index+1)
             version=match.group(1)
             if version not in {"0.1","0.2"}: raise AICLError("E-VERSION-001",f"This prototype supports AICL 0.1 and the conditional-expression subset of 0.2, not {version}",line=line_index+1)
             continue
