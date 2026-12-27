@@ -47,6 +47,7 @@ Core constructs:
 - bindings: immutable `let`, mutable `var`;
 - blocks: `{ stmt; ...; expr }`;
 - branching: `if cond { ... } else { ... }`, `match value { pattern => expr, ... }`;
+- immutable local bindings: `{ let x:T = value; ...; result }`;
 - loops: `for x in iterable { ... }`, `while cond { ... }`, `break`, `continue`;
 - functions: positional and named arguments, defaults, variadics, closures, recursion;
 - collections: `List[T]`, `Map[K,V]`, `Set[T]`, tuples, ranges, comprehensions;
@@ -112,7 +113,7 @@ Release gates:
 
 1. Correct the current interpreter/type-checker semantic mismatches and add regression tests. (Initial fixes merged.)
 2. Add expression-level conditional branching to AICL 0.2 across parsing, type checking, IR, interpretation, and CPython lowering. (Implemented in the first 0.2 increment.)
-3. Introduce versioned block statements, bindings, assignments, loops, and collection literals.
+3. Introduce versioned block statements and immutable `let` bindings. (Initial expression-block subset implemented; mutable bindings, assignment, loops, and collection literals remain staged.)
 4. Add records, maps, sets, tuples, enums, and pattern matching.
 5. Add imports, modules, Python bindings, and typed exception handling.
 6. Add generics, closures, async/streams, and package tooling.

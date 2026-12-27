@@ -72,7 +72,7 @@
       "additionalProperties": false,
       "properties": {
         "id": { "type": "string", "minLength": 1 },
-        "op": { "enum": ["literal", "name", "unary", "binary", "call", "pipe", "if"] },
+        "op": { "enum": ["literal", "name", "unary", "binary", "call", "pipe", "if", "block", "let"] },
         "value": {},
         "type": { "type": "string", "minLength": 1 },
         "children": {

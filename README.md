@@ -138,7 +138,7 @@ f abs_value(x:i64)->i64 !pure = if x >= 0 {x} else {-x}
 f classify(x:i64)->Str !pure = if x == 0 {"zero"} else {if x > 0 {"positive"} else {"negative"}}
 ~~~
 
-This is an initial control-flow feature, not the complete block-based AICL 0.2 proposal. Statements, mutable bindings, loops, modules, records, and generics remain unimplemented.
+AICL 0.2 also supports expression blocks with sequential immutable `let` bindings. Each binding is visible to later bindings and the final expression in its block, but does not escape that block. Bindings may include a type annotation, which is checked; inferred local types are also supported. Mutable `var`, reassignment, loops, modules, records, and generics remain unimplemented. See [the block example](examples/blocks.aicl).
 
 ## Node-level edits with AICL Patch Text 0.2
 

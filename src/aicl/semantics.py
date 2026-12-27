@@ -61,6 +61,22 @@ class TypeChecker:
                 t="bool"
             elif op in {"&&","||"}: _expect(a,"bool",f"left operand of {op}"); _expect(b,"bool",f"right operand of {op}"); t="bool"
             else: raise AICLError("E-TYPE-016",f"Unsupported operator {op}")
+        elif k=="block":
+            local=dict(env)
+            declared=set()
+            for binding_index,binding in enumerate(e.children[:-1]):
+                if binding.kind!="let":
+                    raise AICLError("E-TYPE-030","Only let bindings may precede the final block expression")
+                name=binding.value["name"]
+                if name in declared:
+                    raise AICLError("E-RESOLVE-013",f"Duplicate local binding {name!r}")
+                actual=self.infer(binding.children[0],local,path+f"/binding{binding_index}/value")
+                annotation=binding.value.get("type")
+                if annotation is not None:
+                    _expect(actual,annotation,f"binding {name}")
+                local[name]=actual
+                declared.add(name)
+            t=self.infer(e.children[-1],local,path+"/result")
         elif k=="if":
             condition,consequent,alternative=e.children
             _expect(self.infer(condition,env,path+"/condition"),"bool","if condition")
@@ -170,6 +186,12 @@ class Interpreter:
                 raise
             except (ArithmeticError,TypeError) as exc:
                 raise AICLError("E-RUN-011",f"Operator {e.value} failed: {exc}") from exc
+        if k=="block":
+            local=dict(env)
+            for binding in e.children[:-1]:
+                value=self.evaluate(binding.children[0],local,depth)
+                local[binding.value["name"]]=value
+            return self.evaluate(e.children[-1],local,depth)
         if k=="if":
             condition,consequent,alternative=e.children
             selected=consequent if self.evaluate(condition,env,depth) else alternative
