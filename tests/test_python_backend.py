@@ -70,3 +70,19 @@ def test_cpython_backend_checks_before_lowering():
     bad = parse_module("aicl 0.1\nf bad(x:i64)->Str !pure = x\n")
     with pytest.raises(AICLError):
         compile_program(bad)
+
+
+def test_cpython_backend_matches_conditional_reference_semantics():
+    program = parse_module("""aicl 0.2
+f abs_value(x:i64)->i64 !pure = if x >= 0 {x} else {-x}
+f safe_remainder(x:i64)->i64 !pure = if x == 0 {0} else {10 % x}
+f classify(x:i64)->Str !pure = if x == 0 {"zero"} else {if x > 0 {"positive"} else {"negative"}}
+""")
+    compiled = compile_program(program)
+    for name, arguments in [
+        ("abs_value", [-8]), ("abs_value", [5]),
+        ("safe_remainder", [0]), ("safe_remainder", [4]),
+        ("classify", [0]), ("classify", [-3]), ("classify", [3]),
+    ]:
+        expected = run_function(program, name, arguments)
+        assert compiled.run_function(name, arguments) == expected
