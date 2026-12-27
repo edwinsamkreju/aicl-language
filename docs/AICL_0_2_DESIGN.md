@@ -113,7 +113,8 @@ Release gates:
 
 1. Correct the current interpreter/type-checker semantic mismatches and add regression tests. (Initial fixes merged.)
 2. Add expression-level conditional branching to AICL 0.2 across parsing, type checking, IR, interpretation, and CPython lowering. (Implemented in the first 0.2 increment.)
-3. Introduce versioned block statements and immutable `let` bindings. (Initial expression-block subset implemented; mutable bindings, assignment, loops, and collection literals remain staged.)
+3. Introduce versioned block expressions and immutable `let` bindings. (Implemented for expression blocks.)
+4. Add homogeneous list literals and checked list indexing. (Implemented in the next 0.2 increment; empty literals, mutation, slicing, and iteration remain staged.)
 4. Add records, maps, sets, tuples, enums, and pattern matching.
 5. Add imports, modules, Python bindings, and typed exception handling.
 6. Add generics, closures, async/streams, and package tooling.
