@@ -128,3 +128,10 @@ f outside()->i64 !pure = hidden
 """)
     with pytest.raises(AICLError,match="Unknown value 'hidden'"):
         check_program(program)
+
+
+def test_block_expression_is_rejected_in_aicl_01():
+    with pytest.raises(AICLError,match="Block expressions require AICL 0.2"):
+        parse_module("""aicl 0.1
+f choose(x:i64)->i64 !pure = { let y:i64 = x; y }
+""")
