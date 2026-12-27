@@ -1,0 +1,3 @@
+aicl 0.2
+f calculate(x:i64)->i64 !pure = { let doubled:i64 = x * 2; let adjusted = doubled + 1; adjusted }
+f classify(x:i64)->Str !pure = if x >= 0 { let label:Str = "non-negative"; label } else { let label:Str = "negative"; label }
