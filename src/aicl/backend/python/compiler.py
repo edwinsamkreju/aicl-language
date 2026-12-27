@@ -97,6 +97,13 @@ def _lower_expr(expression: dict[str, Any], *, locals_map: dict[str, str], const
         if value == "||":
             return ast.BoolOp(op=ast.Or(), values=[lhs, rhs])
         raise AICLError("E-PYBACKEND-002", f"Unsupported binary operator {value!r}")
+    if kind == "if":
+        condition, consequent, alternative = children
+        return ast.IfExp(
+            test=_lower_expr(condition, locals_map=locals_map, constants=constants, functions=functions),
+            body=_lower_expr(consequent, locals_map=locals_map, constants=constants, functions=functions),
+            orelse=_lower_expr(alternative, locals_map=locals_map, constants=constants, functions=functions),
+        )
     if kind == "call":
         target = _CALL_TARGETS.get(str(value), f"_f_{value}")
         args = [_lower_expr(arg, locals_map=locals_map, constants=constants, functions=functions) for arg in children]
