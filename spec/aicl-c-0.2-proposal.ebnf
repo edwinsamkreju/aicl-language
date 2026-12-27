@@ -16,7 +16,7 @@ for_loop    = "for", identifier, "in", expression, block ;
 while_loop  = "while", expression, block ;
 return      = "return", [ expression ], ";" ;
 expression  = conditional | logical | comparison | arithmetic | call | primary ;
-conditional = "if", expression, block, "else", block ;
+conditional = "if", expression, "{", expression, "}", "else", "{", expression, "}" ;
 primary     = literal | identifier | list | tuple | call | "(", expression, ")" ;
 list        = "[", [ expression, { ",", expression } ], "]" ;
 tuple       = "(", expression, ",", expression, { ",", expression }, ")" ;
@@ -24,3 +24,5 @@ type        = identifier | identifier, "[", type, { ",", type }, "]" ;
 
 (* This grammar is a design sketch; operator precedence, patterns, generics,
    async, imports, exceptions, and type constraints require normative rules. *)
+
+(* Implemented in the first 0.2 increment: expression-level conditional only. Function/block statements, bindings, loops, and declarations remain proposed. *)
