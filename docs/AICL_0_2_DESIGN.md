@@ -115,10 +115,10 @@ Release gates:
 2. Add expression-level conditional branching to AICL 0.2 across parsing, type checking, IR, interpretation, and CPython lowering. (Implemented in the first 0.2 increment.)
 3. Introduce versioned block expressions and immutable `let` bindings. (Implemented for expression blocks.)
 4. Add homogeneous list literals and checked list indexing. (Implemented in the next 0.2 increment; empty literals, mutation, slicing, and iteration remain staged.)
-4. Add records, maps, sets, tuples, enums, and pattern matching.
-5. Add imports, modules, Python bindings, and typed exception handling.
-6. Add generics, closures, async/streams, and package tooling.
-7. Add process isolation for untrusted execution and multi-backend conformance.
-8. Run controlled live-agent experiments and optimize only where measurements show a benefit.
+5. Add records, maps, sets, tuples, enums, and pattern matching.
+6. Add imports, modules, Python bindings, and typed exception handling.
+7. Add generics, closures, async/streams, and package tooling.
+8. Add process isolation for untrusted execution and multi-backend conformance.
+9. Run controlled live-agent experiments and optimize only where measurements show a benefit.
 
 This is a staged language implementation, not a promise that every Python feature can be copied without trade-offs. The target is broad practical capability with a smaller, more regular semantic core.
