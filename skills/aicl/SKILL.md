@@ -33,9 +33,9 @@ Keep these boundaries intact. AICL's semantics belong to AICL, not to Python.
 - Inspect generated IR and hashes for deterministic output.
 - Finish with a concise change summary, test commands/results, and known limitations.
 
-## Blood-inspired engineering practices
+## AI-first engineering practices
 
-Adopt the useful workflow ideas, not Blood's syntax or implementation:
+Adopt these engineering practices:
 
 - **Explicit invariants:** document which file owns each contract and avoid duplicate checks.
 - **Small verification loops:** run the narrowest relevant tests after each change, then the full suite.
